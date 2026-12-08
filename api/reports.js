@@ -1,10 +1,11 @@
+import {authorized,sameOrigin} from '../lib/admin-auth.js';
 import postgres from 'postgres';
 import {createHash,timingSafeEqual} from 'node:crypto';
 export default async function handler(req,res){
 res.setHeader('Cache-Control','no-store');
 if(req.method!=='GET')return res.status(405).json({error:'Method not allowed'});
 const key=process.env.BIENNALE_ADMIN_KEY,d=x=>createHash('sha256').update(x).digest();
-if(!key||key.length<32||!timingSafeEqual(d(String(req.headers.authorization||'')),d('Bearer '+key)))return res.status(401).json({error:'Unauthorized'});
+if(!authorized(req)||!sameOrigin(req))return res.status(401).json({error:'Unauthorized'});
 const date=String(req.query.date||'');
 if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<'2026-12-15'||date>'2027-03-21'||Number.isNaN(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return res.status(400).json({error:'Invalid service date'});
 if(!process.env.BIENNALE_DATABASE_URL)return res.status(503).json({error:'Server configuration incomplete'});
