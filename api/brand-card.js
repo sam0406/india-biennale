@@ -1,12 +1,14 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
+import {createHash} from 'node:crypto';
 import {authorized,rpc,sameOrigin} from '../lib/admin-auth.js';
 export default async function handler(req,res){
 res.setHeader('Cache-Control','private, no-store');
 if(req.method!=='GET')return res.status(405).json({error:'Method not allowed'});
-if(!sameOrigin(req)||!await authorized(req))return res.status(401).json({error:'Unauthorized'});
-const id=String(req.query.id||'');if(!/^[a-f0-9-]{36}$/i.test(id))return res.status(400).json({error:'Invalid brand'});
-try{const r=await rpc(req,'biennale_brand_print',{p_id:id});if(!r)return res.status(404).json({error:'No active printable QR'});
+if(!sameOrigin(req))return res.status(401).json({error:'Unauthorized'});
+const customer=req.query.self==='1';
+let id=String(req.query.id||''),r;
+try{if(customer){const token=String(req.headers.authorization||'').replace(/^Bearer /,'');if(!/^[a-f0-9]{64}$/.test(token))return res.status(401).json({error:'Invalid stall link'});const check=await rpc({headers:{}},'biennale_order_services',{p_hash:createHash('sha256').update(token).digest('hex'),p_submit:false});if(check.code!==200||!check.stall)return res.status(401).json({error:'Invalid stall link'});r={brand:check.stall.brand,stall:check.stall.number,token};id='my-card';}else{if(!await authorized(req))return res.status(401).json({error:'Unauthorized'});if(!/^[a-f0-9-]{36}$/i.test(id))return res.status(400).json({error:'Invalid brand'});r=await rpc(req,'biennale_brand_print',{p_id:id});if(!r)return res.status(404).json({error:'No active printable QR'});}
 const link=new URL('/order.html',process.env.BIENNALE_ORIGIN||'https://india-biennale.vercel.app');link.hash=r.token;
 const qr=QRCode.create(link.href,{errorCorrectionLevel:'M'}).modules;
 const doc=new PDFDocument({size:[288,432],margin:0,autoFirstPage:true});const chunks=[];const done=new Promise((resolve,reject)=>{doc.on('data',x=>chunks.push(x));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject)});
