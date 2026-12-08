@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "postgres": "3.4.7",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "pdfkit": "0.16.0"
   }
 }
