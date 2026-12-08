@@ -7,7 +7,7 @@ res.setHeader('Cache-Control','no-store');
 if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
 const key=process.env.BIENNALE_ADMIN_KEY;
 const digest=x=>createHash('sha256').update(x).digest();
-if(!authorized(req)||!sameOrigin(req))return res.status(401).json({error:'Unauthorized'});
+if(!(await authorized(req))||!sameOrigin(req))return res.status(401).json({error:'Unauthorized'});
 if(!process.env.BIENNALE_DATABASE_URL||!process.env.BIENNALE_ORIGIN)return res.status(503).json({error:'Server configuration incomplete'});
 let sql;
 try{
