@@ -1,3 +1,4 @@
+import {authorized,sameOrigin} from '../lib/admin-auth.js';
 import postgres from 'postgres';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 import QRCode from 'qrcode';
@@ -6,7 +7,7 @@ res.setHeader('Cache-Control','no-store');
 if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
 const key=process.env.BIENNALE_ADMIN_KEY;
 const digest=x=>createHash('sha256').update(x).digest();
-if(!key||key.length<32||!timingSafeEqual(digest(String(req.headers.authorization||'')),digest('Bearer '+key)))return res.status(401).json({error:'Unauthorized'});
+if(!authorized(req)||!sameOrigin(req))return res.status(401).json({error:'Unauthorized'});
 if(!process.env.BIENNALE_DATABASE_URL||!process.env.BIENNALE_ORIGIN)return res.status(503).json({error:'Server configuration incomplete'});
 let sql;
 try{
