@@ -17,9 +17,9 @@ const [cfg]=await tx`select (clock_timestamp() at time zone timezone)::date+1 as
 const date=cfg.delivery_date instanceof Date?cfg.delivery_date.toISOString().slice(0,10):String(cfg.delivery_date).slice(0,10);
 const [menu]=await tx`select service_date,dal,veg_main,nonveg_main,rice,bread,salad,dessert from biennale.daily_menus where service_date=${date} and published and veg_cost_paise is not null and nonveg_cost_paise is not null`;
 const [existing]=await tx`select id,status,notes from biennale.orders where stall_id=${stall.id} and service_date=${date} for update`;
-const items=existing?await tx`select meal_type,quantity,unit_price_paise from biennale.order_items where order_id=${existing.id}`:[];
+const items=existing?await tx`select meal_type,quantity from biennale.order_items where order_id=${existing.id}`:[];
 const open=Boolean(cfg.before_cutoff&&menu&&(!existing||['confirmed','cancelled'].includes(existing.status)));
-if(req.method==='GET')return {code:200,stall:{brand:stall.brand,number:stall.stall_number},date,menu:menu||null,open,price:cfg.price_paise,order:existing||null,items};
+if(req.method==='GET')return {code:200,stall:{brand:stall.brand,number:stall.stall_number},date,menu:menu||null,open,order:existing||null,items};
 const b=req.body||{};
 if(!open)return {code:409,error:'Ordering closed or menu not approved'};
 if(b.date!==date)return {code:409,error:'Delivery date changed; refresh'};
@@ -33,7 +33,7 @@ await tx`delete from biennale.order_items where order_id=${order.id}`;
 if(v)await tx`insert into biennale.order_items(order_id,meal_type,quantity,unit_price_paise) values(${order.id},'veg',${v},${cfg.price_paise})`;
 if(n)await tx`insert into biennale.order_items(order_id,meal_type,quantity,unit_price_paise) values(${order.id},'nonveg',${n},${cfg.price_paise})`;
 await tx`insert into biennale.audit_logs(order_id,actor,action,details) values(${order.id},${stall.id},${existing?'updated':'created'},${tx.json({veg:v,nonveg:n,date})})`;
-return {code:200,orderId:order.id,date,veg:v,nonveg:n,totalPaise:(v+n)*cfg.price_paise};
+return {code:200,orderId:order.id,date,veg:v,nonveg:n};
 });const {code,...body}=result;return res.status(code).json(body);
 }catch(e){return res.status(500).json({error:'Unable to process order. Please contact Dhaba Live.'})}finally{if(sql)await sql.end({timeout:2})}
 }
